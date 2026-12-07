@@ -1,0 +1,7 @@
+schema = 1
+
+[app]
+id = "org.appfair.app.GShockSleepBridge"
+title = "Sleep Bridge"
+build = 1
+targets = ["ios-uikit", "web-dom"]

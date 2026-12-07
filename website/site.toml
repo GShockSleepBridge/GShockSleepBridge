@@ -1,0 +1,12 @@
+# Sleep Bridge's website, built by the daybrite/actions workflow from this file, the store listing,
+# and the dayscript screenshots: https://daybrite.dev/docs/how-to/websites
+
+# The site's address. For GitHub Pages: https://<owner>.github.io/<repository>, with the
+# repository's name spelled exactly as GitHub spells it.
+host = "https://gshocksleepbridge.github.io/GShockSleepBridge"
+locales = ["en", "ru"]
+
+# Optional settings, for example:
+# accent-color = "#3B82F6"
+# default-theme = "system"   # light | dark | system
+# footer = "© {year} Sleep Bridge"

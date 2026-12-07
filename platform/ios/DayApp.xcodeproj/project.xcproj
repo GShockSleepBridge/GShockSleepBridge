@@ -1,0 +1,147 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    {
+      "name": "Debug",
+      "file": "DayApp.xcconfig"
+    },
+    {
+      "name": "Release",
+      "file": "DayApp.xcconfig"
+    }
+  ],
+  "localizations": {
+    "development": "ru",
+    "supported": ["en","ru"]
+  },
+  "files": [
+    {
+      "kind": "group",
+      "path": "../../App",
+      "children": [
+        {
+          "path": "SleepBridgeApp.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        },
+        {
+          "path": "WatchBridge.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        },
+        {
+          "path": "HealthWriter.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        },
+        {
+          "path": "Assets.xcassets",
+          "target-membership": [
+            "Runner/resources"
+          ]
+        },
+        {
+          "path": "Info.plist"
+        },
+        {
+          "path": "HealthKit.entitlements"
+        }
+      ]
+    },
+    {
+      "kind": "group",
+      "path": "../../Core",
+      "children": [
+        {
+          "path": "LifeLog.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        },
+        {
+          "path": "Sleep.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        },
+        {
+          "path": "Transfer.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "DayApp.xcconfig"
+    },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        {
+          "path": "<PRODUCTS>/DayApp.app"
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "name": "Runner",
+      "id": "Runner",
+      "product": "Products/DayApp.app",
+      "product-type": "application",
+      "build-phases": [
+        {
+          "kind": "script",
+          "name": "Build Rust (day)",
+          "output-paths": [
+            "$(BUILT_PRODUCTS_DIR)/day/libdayapp.a",
+            "$(BUILT_PRODUCTS_DIR)/day/dayapp-link.rsp"
+          ],
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "/bin/sh \"$PROJECT_DIR/day-cli.sh\" xcode-backend build\n"
+        },
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "script",
+          "name": "Stage Day Strings",
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "/bin/sh \"$PROJECT_DIR/day-cli.sh\" xcode-backend stage-strings\n"
+        }
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "INFOPLIST_FILE": "Runner/Info.plist",
+        "SWIFT_VERSION": "5.0",
+        "OTHER_LDFLAGS": "@\"$(BUILT_PRODUCTS_DIR)/day/dayapp-link.rsp\""
+      },
+      "package-product-members": [
+        {
+          "product-name": "DayPieces",
+          "build-phase": {
+            "build-phase": "frameworks"
+          }
+        }
+      ]
+    }
+  ],
+  "build-settings": {
+    "SDKROOT": "iphoneos",
+    "CLANG_ENABLE_MODULES": "YES",
+    "ENABLE_USER_SCRIPT_SANDBOXING": "NO"
+  },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "../../build/day/ios/DayPieces"
+    }
+  ]
+}

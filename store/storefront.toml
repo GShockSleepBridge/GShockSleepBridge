@@ -1,0 +1,17 @@
+[storefront.metadata]
+name = "Sleep Bridge"
+subtitle = "Watch sleep in Apple Health"
+short = "Import sleep stages from a compatible watch."
+description = "Sleep Bridge imports the sleep intervals recorded by compatible Casio watches into Apple Health. It preserves Awake, Core, Deep and REM and supports scheduled imports via Shortcuts. Supported models will be listed after device validation."
+keywords = ["sleep", "stages", "health", "watch", "bluetooth"]
+privacy-url = "https://gshocksleepbridge.github.io/GShockSleepBridge/en/"
+release-notes = "Initial release."
+
+[storefront.metadata.ru]
+name = "Sleep Bridge"
+subtitle = "Фазы сна в Apple Health"
+short = "Импорт фаз сна с совместимых часов."
+description = "Sleep Bridge переносит интервалы сна с совместимых часов Casio в Apple Health. Приложение сохраняет фазы Awake, Core, Deep и REM и поддерживает импорт по расписанию через «Команды». Список моделей будет уточнён по результатам проверки."
+keywords = ["сон", "фазы", "здоровье", "часы", "bluetooth"]
+privacy-url = "https://gshocksleepbridge.github.io/GShockSleepBridge/en/"
+release-notes = "Первый выпуск."

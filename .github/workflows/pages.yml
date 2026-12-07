@@ -1,0 +1,26 @@
+name: Build and publish the Day site
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the Day site after approval
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: inputs.publish && github.event.repository.private == false
+    uses: daybrite/actions/.github/workflows/dayapp.yml@7b888a5e9ed53d3833bd27c012df3142323b12e7
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    with:
+      targets: all
+      scripts: auto
+      locales: all
+      themes: "light dark"
+      deploy-web: true

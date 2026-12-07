@@ -1,0 +1,6 @@
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+/Tests/Fixtures/real-night*.txt

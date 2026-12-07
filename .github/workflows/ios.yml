@@ -1,0 +1,66 @@
+name: iOS build and test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - name: Build unsigned application
+        run: |
+          set -euo pipefail
+          xcodebuild -project GShockSleepBridge.xcodeproj -scheme GShockSleepBridge \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/bridge" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/bridge/Build/Products/Release-iphoneos/GShockSleepBridge.app"
+          test -d "$app"
+          python3 scripts/check-apple-build.py "$app"
+          test -d "$app/Metadata.appintents"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$app" "$RUNNER_TEMP/ipa/Payload/GShockSleepBridge.app"
+          (cd "$RUNNER_TEMP/ipa" && ditto -c -k Payload "$RUNNER_TEMP/GShockSleepBridge-unsigned.ipa")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GShockSleepBridge-unsigned
+          path: ${{ runner.temp }}/GShockSleepBridge-unsigned.ipa
+  day:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: daybrite/actions/.github/actions/setup-day-cli@7b888a5e9ed53d3833bd27c012df3142323b12e7
+        with:
+          version: v0.7.18
+      - name: Build App Fair package
+        run: |
+          set -euo pipefail
+          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/day-cargo-metadata.json"
+          "$DAY_BIN" pack --target ios-uikit --no-sign
+          ipa="$(find build -type f -name '*.ipa' -print -quit)"
+          test -n "$ipa"
+          python3 scripts/verify-ipa.py "$ipa"
+          mkdir -p "$RUNNER_TEMP/day-output"
+          cp "$ipa" "$RUNNER_TEMP/day-output/"
+          cp Cargo.lock "$RUNNER_TEMP/day-output/"
+          python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["packages"]; print(json.dumps([{"name": x["name"], "version": x["version"], "license": x["license"]} for x in p], indent=2))' \
+            "$RUNNER_TEMP/day-cargo-metadata.json" > "$RUNNER_TEMP/day-output/licenses.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SleepBridge-Day-unsigned
+          path: ${{ runner.temp }}/day-output/
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: daybrite/actions/.github/actions/setup-day-cli@7b888a5e9ed53d3833bd27c012df3142323b12e7
+        with:
+          version: v0.7.18
+      - name: Build website target
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo metadata --locked --format-version 1 >/dev/null
+          "$DAY_BIN" lint --strict
+          "$DAY_BIN" build --target web-dom --profile release

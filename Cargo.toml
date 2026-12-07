@@ -1,0 +1,29 @@
+[package]
+name = "gshock-sleep-bridge"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "GPL-2.0-or-later"
+
+[lib]
+name = "dayapp"
+path = "day/lib.rs"
+
+[dependencies]
+day = { package = "day-app", version = "=0.7.18", optional = true }
+
+[features]
+default = []
+uikit = []
+dom = ["dep:day", "day/dom"]
+
+[lints.clippy]
+# Debugging and placeholder macros do not ship.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Every `unsafe` block states why it is sound in a `// SAFETY:` comment.
+undocumented_unsafe_blocks = "warn"
+# `unwrap()` aborts the app with no explanation. Return the error, or use `expect("…")` with the
+# invariant that makes the failure impossible. Tests are exempt (clippy.toml).
+unwrap_used = "warn"

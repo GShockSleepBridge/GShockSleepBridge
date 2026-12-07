@@ -1,0 +1,42 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		B16B6325BA8F1CFBCC279108 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6705CD5012A843999155C633 = { isa = PBXBuildFile; fileRef = B16B6325BA8F1CFBCC279108; };
+		8C69F4B46702D5F8B9C96780 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWriter.swift; sourceTree = "<group>"; };
+		71AB2F5DD8B8F66B3EDE3093 = { isa = PBXBuildFile; fileRef = 8C69F4B46702D5F8B9C96780; };
+		7F0924D31FAFF651E345C03B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepBridgeApp.swift; sourceTree = "<group>"; };
+		E018E1A02453D71FC11493F1 = { isa = PBXBuildFile; fileRef = 7F0924D31FAFF651E345C03B; };
+		3E707FA0D2C8887F38C2C0B7 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchBridge.swift; sourceTree = "<group>"; };
+		0C17264E12C114A6DC35DDC7 = { isa = PBXBuildFile; fileRef = 3E707FA0D2C8887F38C2C0B7; };
+		179E6FA4ADEF69198553C565 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeLog.swift; sourceTree = "<group>"; };
+		E760ED96D7B7B42EA4EAB940 = { isa = PBXBuildFile; fileRef = 179E6FA4ADEF69198553C565; };
+		F42C0424561494F99F9A37DC = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sleep.swift; sourceTree = "<group>"; };
+		C699434D107B667AB683F08B = { isa = PBXBuildFile; fileRef = F42C0424561494F99F9A37DC; };
+		CD043A06B287C8FB81BB2DB5 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transfer.swift; sourceTree = "<group>"; };
+		F6B77EE95F1B978D142F9D08 = { isa = PBXBuildFile; fileRef = CD043A06B287C8FB81BB2DB5; };
+		E22F3D16C14E3CEA667F4ECC = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		358B1FEC883DF7B54F12C049 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthKit.entitlements; sourceTree = "<group>"; };
+		0D04BFEB7D64B71C74FC925C = { isa = PBXGroup; children = ( B16B6325BA8F1CFBCC279108, 8C69F4B46702D5F8B9C96780, 7F0924D31FAFF651E345C03B, 3E707FA0D2C8887F38C2C0B7, E22F3D16C14E3CEA667F4ECC, 358B1FEC883DF7B54F12C049, ); path = App; sourceTree = "<group>"; };
+		70EA1983C983DEACC1B61805 = { isa = PBXGroup; children = ( 179E6FA4ADEF69198553C565, F42C0424561494F99F9A37DC, CD043A06B287C8FB81BB2DB5, ); path = Core; sourceTree = "<group>"; };
+		4813494D137E1631BBA301D5 = { isa = PBXGroup; children = ( 0D04BFEB7D64B71C74FC925C, 70EA1983C983DEACC1B61805, 4EDC8BFAFC6BD936B849F38C, ); sourceTree = "<group>"; };
+		4EDC8BFAFC6BD936B849F38C = { isa = PBXGroup; children = ( A8792157CB4F27FB949C035F, ); name = Products; sourceTree = "<group>"; };
+		A8792157CB4F27FB949C035F = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GShockSleepBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		878A52FC5FF6A57D50B7B870 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( 71AB2F5DD8B8F66B3EDE3093, E018E1A02453D71FC11493F1, 0C17264E12C114A6DC35DDC7, E760ED96D7B7B42EA4EAB940, C699434D107B667AB683F08B, F6B77EE95F1B978D142F9D08, ); runOnlyForDeploymentPostprocessing = 0; };
+		E2AA269EB967A8853A258BFA = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		41D311A605520FC7B8B9A980 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( 6705CD5012A843999155C633, ); runOnlyForDeploymentPostprocessing = 0; };
+		34A04005BCAF206EEC990BD9 = { isa = PBXNativeTarget; buildConfigurationList = 28A8BB66987DD87BDA946B2E; buildPhases = ( 878A52FC5FF6A57D50B7B870, E2AA269EB967A8853A258BFA, 41D311A605520FC7B8B9A980, ); buildRules = (); dependencies = (); name = GShockSleepBridge; productName = GShockSleepBridge; productReference = A8792157CB4F27FB949C035F; productType = "com.apple.product-type.application"; };
+		244210E48437B6556980A702 = { isa = PBXProject; attributes = { LastUpgradeCheck = 1600; TargetAttributes = { 34A04005BCAF206EEC990BD9 = { CreatedOnToolsVersion = 16.0; SystemCapabilities = { com.apple.HealthKit = {enabled = 1;}; }; }; }; };
+            buildConfigurationList = D69E6ABAEE8D1F0F03292F91; compatibilityVersion = "Xcode 14.0"; developmentRegion = ru; hasScannedForEncodings = 0; knownRegions = (ru, Base); mainGroup = 4813494D137E1631BBA301D5; productRefGroup = 4EDC8BFAFC6BD936B849F38C; projectDirPath = ""; projectRoot = ""; targets = ( 34A04005BCAF206EEC990BD9, ); };
+		D69E6ABAEE8D1F0F03292F91 = { isa = XCConfigurationList; buildConfigurations = ( 73EBF6644258C120893E685D, 0B0C687DF8B6B8DC790B519C, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		73EBF6644258C120893E685D = { isa = XCBuildConfiguration; buildSettings = { IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ENABLE_TESTABILITY = YES; }; name = Debug; };
+		0B0C687DF8B6B8DC790B519C = { isa = XCBuildConfiguration; buildSettings = { IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; CLANG_ENABLE_MODULES = YES; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
+		28A8BB66987DD87BDA946B2E = { isa = XCConfigurationList; buildConfigurations = ( 6C7EFF6369083C8E1F2B1994, DD75E2CB1C510A828AC72D96, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		6C7EFF6369083C8E1F2B1994 = { isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = App/HealthKit.entitlements; CODE_SIGN_STYLE = Automatic; DAY_APP_TITLE = "G-Shock Sleep Bridge"; INFOPLIST_FILE = App/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = org.sleepbridge.gshock; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; }; name = Debug; };
+		DD75E2CB1C510A828AC72D96 = { isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = App/HealthKit.entitlements; CODE_SIGN_STYLE = Automatic; DAY_APP_TITLE = "G-Shock Sleep Bridge"; INFOPLIST_FILE = App/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = org.sleepbridge.gshock; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; }; name = Release; };
+	};
+	rootObject = 244210E48437B6556980A702;
+}
