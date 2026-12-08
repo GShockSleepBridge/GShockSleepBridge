@@ -32,37 +32,71 @@ jobs:
         with:
           name: GShockSleepBridge-unsigned
           path: ${{ runner.temp }}/GShockSleepBridge-unsigned.ipa
-      - name: Build, install, launch and run UI tests
+      - name: Select an available iPhone Simulator
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           results="$RUNNER_TEMP/bridge-results"
           mkdir -p "$results"
           xcodebuild -version | tee "$results/xcode-version.txt"
-          device="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          runtimes = json.load(sys.stdin)["devices"]
-          for runtime in sorted(runtimes, key=lambda x: tuple(int(n) for n in x.split("iOS-")[-1].split("-")) if "iOS-" in x else (0,), reverse=True):
-              phones = [device for device in runtimes[runtime] if device["name"].startswith("iPhone")]
-              if phones:
-                  print(phones[0]["udid"])
-                  break
-          ')"
-          test -n "$device"
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
-          xcrun simctl ui "$device" appearance light
-          xcrun simctl list devices booted | tee "$results/simulator.txt"
-          args=(-project GShockSleepBridge.xcodeproj -scheme GShockSleepBridge -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/bridge-dd" -parallel-testing-enabled NO)
-          xcodebuild "${args[@]}" build-for-testing 2>&1 | tee "$results/build.log"
+          xcrun simctl list devices available -j > "$results/available-simulators.json"
+          device="$(python3 - "$results/available-simulators.json" <<'PYTHON'
+          import json
+          import re
+          import sys
+
+          with open(sys.argv[1]) as source:
+              runtimes = json.load(source)["devices"]
+          candidates = []
+          for runtime, devices in runtimes.items():
+              version = re.search(r"\.iOS-(\d+(?:-\d+)*)", runtime)
+              if version is None:
+                  continue
+              order = tuple(map(int, version[1].split("-")))
+              candidates.extend((order, device["udid"]) for device in devices
+                                if device["name"].startswith("iPhone") and device.get("isAvailable", True))
+          if not candidates:
+              sys.exit("No available iPhone Simulator runtime")
+          print(max(candidates)[1])
+          PYTHON
+          )"
+          printf 'BRIDGE_SIM_DEVICE=%s\n' "$device" >> "$GITHUB_ENV"
+      - name: Boot the iPhone Simulator
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$BRIDGE_SIM_DEVICE" -b
+          xcrun simctl status_bar "$BRIDGE_SIM_DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100 || true
+          xcrun simctl ui "$BRIDGE_SIM_DEVICE" appearance light || true
+          xcrun simctl list devices booted | tee "$RUNNER_TEMP/bridge-results/simulator.txt"
+      - name: Build the simulator app and UI tests
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcodebuild -project GShockSleepBridge.xcodeproj -scheme GShockSleepBridge \
+            -configuration Debug -destination "id=$BRIDGE_SIM_DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/bridge-dd" -parallel-testing-enabled NO \
+            build-for-testing 2>&1 | tee "$RUNNER_TEMP/bridge-results/build.log"
+      - name: Install and launch the app
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          results="$RUNNER_TEMP/bridge-results"
           app="$RUNNER_TEMP/bridge-dd/Build/Products/Debug-iphonesimulator/GShockSleepBridge.app"
-          xcrun simctl install "$device" "$app"
-          xcrun simctl launch "$device" org.sleepbridge.gshock | tee "$results/launch.txt"
+          xcrun simctl install "$BRIDGE_SIM_DEVICE" "$app"
+          xcrun simctl launch "$BRIDGE_SIM_DEVICE" org.sleepbridge.gshock | tee "$results/launch.txt"
           sleep 3
-          xcrun simctl io "$device" screenshot "$results/launched-app.png"
-          xcrun simctl terminate "$device" org.sleepbridge.gshock
-          xcodebuild "${args[@]}" -testLanguage en -testRegion US -resultBundlePath "$RUNNER_TEMP/BridgeUI.xcresult" test-without-building 2>&1 | tee "$results/ui-tests.log"
+          xcrun simctl io "$BRIDGE_SIM_DEVICE" screenshot "$results/launched-app.png"
+          xcrun simctl terminate "$BRIDGE_SIM_DEVICE" org.sleepbridge.gshock
+      - name: Run UI scenarios
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          xcodebuild -project GShockSleepBridge.xcodeproj -scheme GShockSleepBridge \
+            -configuration Debug -destination "id=$BRIDGE_SIM_DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/bridge-dd" -parallel-testing-enabled NO \
+            -testLanguage en -testRegion US -resultBundlePath "$RUNNER_TEMP/BridgeUI.xcresult" \
+            test-without-building 2>&1 | tee "$RUNNER_TEMP/bridge-results/ui-tests.log"
       - name: Export screenshots and test results
         if: always()
         run: |

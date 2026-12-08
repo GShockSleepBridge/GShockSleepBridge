@@ -87,10 +87,12 @@ final class HealthWriter {
                                             sortDescriptors: [])
         let samples = try await query.result(for: store)
         let expectedByID = Dictionary(uniqueKeysWithValues: zip(ids, expected))
+        // HKCategoryValueSleepAnalysis raw values, independent of the write mapping.
+        let expectedValues: [SleepStage: Int] = [.awake: 2, .core: 3, .deep: 4, .rem: 5]
         let exact = samples.allSatisfy { sample in
             guard let id = sample.metadata?[HKMetadataKeySyncIdentifier] as? String,
                   let interval = expectedByID[id] else { return false }
-            return sample.value == value(for: interval.stage).rawValue &&
+            return sample.value == expectedValues[interval.stage] &&
                 sample.startDate == interval.start && sample.endDate == interval.end
         }
         let unique = Set(samples.compactMap { $0.metadata?[HKMetadataKeySyncIdentifier] as? String })
