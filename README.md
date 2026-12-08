@@ -4,7 +4,7 @@
 
 ## Благодарности / Acknowledgments
 
-Особая благодарность [Иво Зивкову (Ivo Zivkov)](https://github.com/izivkov) и участникам проектов [GShockAPI](https://github.com/izivkov/GShockAPI) и [G-Shock Smart Sync](https://github.com/izivkov/CasioGShockSmartSync) за открытую реализацию Bluetooth-протокола и исследования, на которых частично основан Sleep Bridge.
+Особая благодарность [Иво Живкову (Ivo Zivkov)](https://github.com/izivkov) и участникам проектов [GShockAPI](https://github.com/izivkov/GShockAPI) и [G-Shock Smart Sync](https://github.com/izivkov/CasioGShockSmartSync) за открытую реализацию Bluetooth-протокола и исследования, на которых частично основан Sleep Bridge.
 
 Special thanks to [Ivo Zivkov](https://github.com/izivkov) and the contributors to GShockAPI and G-Shock Smart Sync for their open-source Bluetooth implementation and protocol research, which helped make this project possible.
 
