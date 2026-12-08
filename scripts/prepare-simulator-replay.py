@@ -22,7 +22,7 @@ night, stages = [bytes.fromhex(line) for line in capture(
 ) if line and not line.startswith("#")]
 assert (len(night), len(stages)) == (55, 2016)
 raw = capture("h5600_lifelog_2026-10-28.txt",
-              "b6742bbe83ed5cb38d15e280f9a99c1cfeabfa68797f24b971739ea0085")
+              "2f8bedbc7f9fcba9405a9aa96dabd35863b79bb0f7f5282a10d946af07d12872")
 fixture_dir = Path("Tests/Fixtures")
 fixture_dir.mkdir(exist_ok=True, parents=True)
 (fixture_dir / "real-night.txt").write_text(f"{night.hex()}\n{stages.hex()}\n")
