@@ -4,3 +4,5 @@ DerivedData/
 xcuserdata/
 
 /Tests/Fixtures/real-night*.txt
+
+/build/
