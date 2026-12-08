@@ -36,18 +36,25 @@ final class SimulatorTests: XCTestCase {
     private func authorizeHealth() {
         if app.staticTexts["Запись сна разрешена"].exists { return }
         app.buttons["Разрешить запись сна"].tap()
+        let allow = app.buttons["UIA.Health.Allow.Button"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 20), "Health Access sheet did not appear")
         screenshot("health-authorization")
-        let surfaces = [app, XCUIApplication(bundleIdentifier: "com.apple.springboard"),
-                        XCUIApplication(bundleIdentifier: "com.apple.HealthUIService")]
-        for surface in surfaces {
-            let all = surface.buttons["Turn On All"].firstMatch
-            if all.waitForExistence(timeout: 5) {
+        if !allow.isEnabled {
+            let all = app.cells["UIA.Health.AuthSheet.AllCategoryButton"]
+            if all.exists {
                 all.tap()
-                surface.buttons["Allow"].firstMatch.tap()
-                break
+            } else {
+                for identifier in ["UIA.Health.Write.Sleep.SwitchCell", "UIA.Health.Read.Sleep.SwitchCell"] {
+                    let toggle = app.cells[identifier].switches.firstMatch
+                    XCTAssertTrue(toggle.exists)
+                    if toggle.value as? String == "0" { toggle.tap() }
+                }
             }
         }
-        XCTAssertTrue(app.staticTexts["Запись сна разрешена"].waitForExistence(timeout: 15))
+        XCTAssertTrue(allow.isEnabled, "Health Access requires selecting the sleep categories")
+        allow.tap()
+        XCTAssertTrue(app.staticTexts["Запись сна разрешена"].waitForExistence(timeout: 20),
+                      "HealthKit did not authorize sleep writes")
     }
 
     func testVisibleControlsAndExample() throws {

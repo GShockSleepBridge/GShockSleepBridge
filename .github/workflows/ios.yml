@@ -62,11 +62,11 @@ jobs:
           )"
           printf 'BRIDGE_SIM_DEVICE=%s\n' "$device" >> "$GITHUB_ENV"
       - name: Boot the iPhone Simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           xcrun simctl bootstatus "$BRIDGE_SIM_DEVICE" -b
-          xcrun simctl status_bar "$BRIDGE_SIM_DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100 || true
+          xcrun simctl status_bar "$BRIDGE_SIM_DEVICE" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100 || true
           xcrun simctl ui "$BRIDGE_SIM_DEVICE" appearance light || true
           xcrun simctl list devices booted | tee "$RUNNER_TEMP/bridge-results/simulator.txt"
       - name: Build the simulator app and UI tests
