@@ -48,7 +48,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/bridge-dd" -parallel-testing-enabled NO \
             build-for-testing 2>&1 | tee "$RUNNER_TEMP/bridge-results/build.log"
       - name: Boot the iPhone Simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           xcrun simctl bootstatus "$BRIDGE_SIM_DEVICE" -b
