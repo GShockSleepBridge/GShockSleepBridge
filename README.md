@@ -28,7 +28,7 @@
 
 ## Проверка
 
-[iOS Simulator functional tests](https://github.com/GShockSleepBridge/GShockSleepBridge/actions/workflows/ios-simulator.yml)
+Задача `simulator` в [iOS build and test](https://github.com/GShockSleepBridge/GShockSleepBridge/actions/workflows/ios.yml)
 строит Debug-сборку, устанавливает и запускает её на iPhone Simulator. Артефакт
 `simulator-test-evidence` содержит скриншоты, журналы и сводку результатов XCTest.
 
