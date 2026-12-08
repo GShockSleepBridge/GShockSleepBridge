@@ -65,17 +65,27 @@ jobs:
           results="$RUNNER_TEMP/bridge-results"
           mkdir -p "$results"
           xcodebuild -version | tee "$results/xcode-version.txt"
-          device="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          runtimes = json.load(sys.stdin)["devices"]
-          for runtime in sorted(runtimes, key=lambda x: tuple(int(n) for n in x.split("iOS-")[-1].split("-")) if "iOS-" in x else (0,), reverse=True):
-              phones = [device for device in runtimes[runtime] if device["name"].startswith("iPhone")]
-              if phones:
-                  print(phones[0]["udid"])
-                  break
-          ')"
-          test -n "$device"
-          xcrun simctl boot "$device"
+          xcrun simctl list devices available -j > "$results/available-simulators.json"
+          device="$(python3 - "$results/available-simulators.json" <<'PYTHON'
+          import json
+          import re
+          import sys
+
+          with open(sys.argv[1]) as source:
+              runtimes = json.load(source)["devices"]
+          candidates = []
+          for runtime, devices in runtimes.items():
+              version = re.search(r"\.iOS-(\d+(?:-\d+)*)", runtime)
+              if version is None:
+                  continue
+              order = tuple(map(int, version[1].split("-")))
+              candidates.extend((order, device["udid"]) for device in devices
+                                if device["name"].startswith("iPhone") and device.get("isAvailable", True))
+          if not candidates:
+              sys.exit("No available iPhone Simulator runtime")
+          print(max(candidates)[1])
+          PYTHON
+          )"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
           xcrun simctl ui "$device" appearance light
