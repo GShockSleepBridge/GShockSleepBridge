@@ -1,0 +1,66 @@
+name: iOS Simulator functional tests
+on:
+  push:
+    branches: [codex/functional-ios]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify pinned test captures
+        run: python3 scripts/prepare-simulator-replay.py
+      - name: Replay protocol captures in Swift tests
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/bridge-results"
+          swift test 2>&1 | tee "$RUNNER_TEMP/bridge-results/swift-tests.log"
+      - name: Build, install, launch and run UI tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          results="$RUNNER_TEMP/bridge-results"
+          mkdir -p "$results"
+          xcodebuild -version | tee "$results/xcode-version.txt"
+          device="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime in sorted(runtimes, key=lambda x: tuple(int(n) for n in x.split("iOS-")[-1].split("-")) if "iOS-" in x else (0,), reverse=True):
+              phones = [device for device in runtimes[runtime] if device["name"].startswith("iPhone")]
+              if phones:
+                  print(phones[0]["udid"])
+                  break
+          ')"
+          test -n "$device"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl list devices booted | tee "$results/simulator.txt"
+          args=(-project GShockSleepBridge.xcodeproj -scheme GShockSleepBridge -configuration Debug -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/bridge-dd" -parallel-testing-enabled NO)
+          xcodebuild "${args[@]}" build-for-testing 2>&1 | tee "$results/build.log"
+          app="$RUNNER_TEMP/bridge-dd/Build/Products/Debug-iphonesimulator/GShockSleepBridge.app"
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" org.sleepbridge.gshock | tee "$results/launch.txt"
+          sleep 3
+          xcrun simctl io "$device" screenshot "$results/launched-app.png"
+          xcrun simctl terminate "$device" org.sleepbridge.gshock
+          xcodebuild "${args[@]}" -testLanguage en -testRegion US -resultBundlePath "$RUNNER_TEMP/BridgeUI.xcresult" test-without-building 2>&1 | tee "$results/ui-tests.log"
+      - name: Export screenshots and test results
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/BridgeUI.xcresult" ]; then
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/BridgeUI.xcresult" > "$RUNNER_TEMP/bridge-results/ui-summary.json"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/BridgeUI.xcresult" --output-path "$RUNNER_TEMP/bridge-results/screenshots"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-test-evidence
+          path: ${{ runner.temp }}/bridge-results/
+          if-no-files-found: error

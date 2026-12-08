@@ -55,7 +55,12 @@ struct SleepBridgeApp: App {
                     }
                     Section("Синхронизация") {
                         if bridge.busy || bridge.searching { ProgressView() }
-                        Text(bridge.status)
+                        Text(bridge.status).accessibilityIdentifier("sync-status")
+                        #if DEBUG && targetEnvironment(simulator)
+                        if bridge.isReplay {
+                            Text(bridge.replayAudit).accessibilityIdentifier("health-audit")
+                        }
+                        #endif
                     }
                 }
                 .navigationTitle("G‑Shock Sleep Bridge")

@@ -6,3 +6,6 @@ xcuserdata/
 /Tests/Fixtures/real-night*.txt
 
 /build/
+
+/SimulatorTests/replay.txt
+/Tests/Fixtures/real-transport.txt

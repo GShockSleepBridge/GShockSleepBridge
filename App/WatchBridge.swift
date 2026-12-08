@@ -53,6 +53,19 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     private var scheduled: CheckedContinuation<Int, Error>?
     private var restored: CBPeripheral?
     private var sessionStart = Date.distantPast
+    #if DEBUG && targetEnvironment(simulator)
+    private let replay = SimulatorReplay()
+    private var replayTask: Task<Void, Never>?
+    @Published private(set) var replayAudit = ""
+    var isReplay: Bool { replay != nil }
+    #endif
+
+    private var bluetoothReady: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if replay != nil { return true }
+        #endif
+        return central?.state == .poweredOn
+    }
 
     override init() {
         super.init()
@@ -62,6 +75,9 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
             automatic = defaults.bool(forKey: "watch.automatic")
         }
         refreshHealth()
+        #if DEBUG && targetEnvironment(simulator)
+        if replay != nil { return }
+        #endif
         central = CBCentralManager(delegate: self, queue: nil,
                                    options: [CBCentralManagerOptionRestoreIdentifierKey: "sleep.watch.central"])
     }
@@ -103,11 +119,23 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     func scan() {
-        guard central.state == .poweredOn, !busy else { return }
+        guard !busy, !manual else { return }
+        guard bluetoothReady else {
+            status = BridgeError.bluetoothUnavailable.localizedDescription
+            return
+        }
         stopScan()
         watches = []
         searching = true
         status = "Включите режим подключения на часах."
+        #if DEBUG && targetEnvironment(simulator)
+        if let replay {
+            watches = [replay.watch]
+            stopScan()
+            status = "Выберите найденные часы."
+            return
+        }
+        #endif
         central.scanForPeripherals(withServices: [GATT.service])
         scanTimeout = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 20_000_000_000)
@@ -120,12 +148,12 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
 
     private func stopScan() {
         scanTimeout?.cancel()
-        central.stopScan()
+        central?.stopScan()
         searching = false
     }
 
     func select(_ candidate: Watch) {
-        guard !busy else { return }
+        guard !busy, !manual else { return }
         stopScan()
         if let watch, watch.identifier != candidate.id {
             self.watch = nil
@@ -151,7 +179,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     func sync() {
-        guard health.canWrite, central.state == .poweredOn, !busy, selected != nil else { return }
+        guard health.canWrite, bluetoothReady, !busy, !searching, !manual, selected != nil else { return }
         manual = true
         arm()
     }
@@ -161,7 +189,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
         guard healthReady else { throw BridgeError.healthUnavailable }
         guard selected != nil else { throw BridgeError.watchNotSelected }
         guard !busy, !searching, !manual, scheduled == nil else { throw BridgeError.alreadySyncing }
-        guard central.state == .unknown || central.state == .resetting || central.state == .poweredOn
+        guard bluetoothReady || central?.state == .unknown || central?.state == .resetting
         else { throw BridgeError.bluetoothUnavailable }
         return try await withCheckedThrowingContinuation { continuation in
             scheduled = continuation
@@ -179,7 +207,13 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
 
     private func arm() {
         guard (automatic || manual), health.canWrite, !searching, !busy,
-              central.state == .poweredOn, let selected else { return }
+              bluetoothReady, let selected else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if let replay {
+            if manual { startReplay(replay) }
+            return
+        }
+        #endif
         guard let peripheral = watch ?? discovered[selected.id] ??
                 central.retrieveConnectedPeripherals(withServices: [GATT.service])
                     .first(where: { $0.identifier == selected.id }) ??
@@ -206,6 +240,12 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
 
     private func startSession(_ peripheral: CBPeripheral) {
         guard !busy else { return }
+        prepareSession()
+        peripheral.delegate = self
+        peripheral.discoverServices([GATT.service])
+    }
+
+    private func prepareSession() {
         stopScan()
         sessionStart = Date()
         busy = true
@@ -214,10 +254,8 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
         characteristics.removeAll()
         pendingWrites.removeAll()
         waitingForWrite = nil
-        peripheral.delegate = self
         status = "Подключено. Подготовка LifeLog…"
         setTimeout(seconds: 45)
-        peripheral.discoverServices([GATT.service])
     }
 
     private func setTimeout(seconds: UInt64) {
@@ -230,6 +268,9 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     private func finish(_ message: String, result: Result<Int, Error>? = nil) {
+        #if DEBUG && targetEnvironment(simulator)
+        replayTask?.cancel()
+        #endif
         completeScheduled(result ?? .failure(BridgeError.syncFailed(message)))
         timeout?.cancel()
         poller?.cancel()
@@ -431,12 +472,15 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
         guard watch === peripheral, session != .closing, session != .saving else { return }
         if let error { finish(error.localizedDescription); return }
         guard let value = characteristic.value else { return }
-        let bytes = Array(value)
-        if characteristic.uuid == GATT.status {
+        receive(Array(value), on: characteristic.uuid)
+    }
+
+    private func receive(_ bytes: [UInt8], on id: CBUUID) {
+        if id == GATT.status {
             handleStatus(bytes)
         } else if session == .transfer {
             do {
-                let channel: Transfer.Channel = characteristic.uuid == GATT.request ? .request : .convoy
+                let channel: Transfer.Channel = id == GATT.request ? .request : .convoy
                 if let response = try transfer.receive(channel, bytes) { send(response) }
             } catch {
                 finish(error.localizedDescription)
@@ -449,6 +493,12 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     private func enqueue(_ id: CBUUID, _ bytes: [UInt8]) {
+        #if DEBUG && targetEnvironment(simulator)
+        if let replay {
+            if session == .transfer, transfer.finished { save(device: replay.watch.id) }
+            return
+        }
+        #endif
         // Polls can be retried by the timer. Keep at most one queued copy during backpressure.
         if id == GATT.convoy, bytes == [0, 0, 0],
            pendingWrites.contains(where: { $0.0 == id && $0.1 == bytes }) { return }
@@ -493,6 +543,31 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
         if let error { finish(error.localizedDescription) } else { flush() }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    private func startReplay(_ replay: SimulatorReplay) {
+        prepareSession()
+        session = .kind
+        replayAudit = ""
+        let outcome = replay.nextOutcome()
+        replayTask = Task { [weak self] in
+            guard let self else { return }
+            self.receive([0x10, 0, 0, 0, 0, 0, 0, 0, 9], on: GATT.status)
+            self.receive([0x23], on: GATT.status)
+            self.receive([0x47, 1], on: GATT.status)
+            self.setTimeout(seconds: 2)
+            guard outcome != "timeout" else { return }
+            for frame in replay.frames {
+                guard !Task.isCancelled, self.session == .transfer else { return }
+                self.receive(frame.bytes, on: frame.channel == .request ? GATT.request : GATT.convoy)
+                if outcome == "disconnect", frame.bytes.first == 5 {
+                    self.disconnected(nil)
+                    return
+                }
+            }
+        }
+    }
+    #endif
+
     private func save(device: UUID) {
         session = .saving
         timeout?.cancel()
@@ -504,12 +579,17 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
             Task {
                 do {
                     let count = try await health.drain()
-                    guard session == .saving, watch?.identifier == device else { return }
+                    guard session == .saving, selected?.id == device else { return }
                     if count == 0 && !intervals.isEmpty { throw BridgeError.healthWritePending }
+                    #if DEBUG && targetEnvironment(simulator)
+                    if let replay {
+                        replayAudit = try await health.audit(device: replay.watch.id, expected: intervals)
+                    }
+                    #endif
                     finish(intervals.isEmpty ? "Часы не передали завершённых интервалов сна."
                            : "Интервалов получено: \(intervals.count).", result: .success(count))
                 } catch {
-                    guard session == .saving, watch?.identifier == device else { return }
+                    guard session == .saving, selected?.id == device else { return }
                     finish("Интервалы ожидают записи в Apple Health. \(error.localizedDescription)")
                 }
             }
