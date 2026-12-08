@@ -36,15 +36,9 @@ jobs:
           print(max(candidates)[1])
           PYTHON
           )"
-          xcrun simctl boot "$device"
           printf 'BRIDGE_SIM_DEVICE=%s\n' "$device" >> "$GITHUB_ENV"
       - name: Fetch and verify pinned test captures
         run: python3 scripts/prepare-simulator-replay.py
-      - name: Replay protocol captures in Swift tests
-        run: |
-          set -o pipefail
-          mkdir -p "$RUNNER_TEMP/bridge-results"
-          swift test 2>&1 | tee "$RUNNER_TEMP/bridge-results/swift-tests.log"
       - name: Build the simulator app and UI tests
         timeout-minutes: 10
         run: |
@@ -81,6 +75,12 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/bridge-dd" -parallel-testing-enabled NO \
             -testLanguage en -testRegion US -resultBundlePath "$RUNNER_TEMP/BridgeUI.xcresult" \
             test-without-building 2>&1 | tee "$RUNNER_TEMP/bridge-results/ui-tests.log"
+      - name: Replay protocol captures in Swift tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/bridge-results"
+          swift test 2>&1 | tee "$RUNNER_TEMP/bridge-results/swift-tests.log"
       - name: Export screenshots and test results
         if: always()
         run: |
