@@ -28,15 +28,14 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     private enum Setup { case services, kind, ble, name, ready, transfer, saving, closing }
 
     @Published private(set) var watches: [Watch] = []
-    @Published private(set) var status = "Подключите Apple Health, затем найдите часы."
+    @Published private(set) var status = "Найдите часы и запустите чтение LifeLog."
     @Published private(set) var searching = false
     @Published private(set) var busy = false
-    @Published private(set) var healthReady = false
+    @Published private(set) var diagnosticIntervals: [SleepInterval] = []
     @Published private(set) var selected: Watch?
     @Published private(set) var automatic = false
 
     private var central: CBCentralManager!
-    private let health = HealthWriter()
     private let defaults = UserDefaults.standard
     private var discovered: [UUID: CBPeripheral] = [:]
     private var watch: CBPeripheral?
@@ -74,48 +73,11 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
             selected = Watch(id: id, name: name)
             automatic = defaults.bool(forKey: "watch.automatic")
         }
-        refreshHealth()
         #if DEBUG && targetEnvironment(simulator)
         if replay != nil { return }
         #endif
         central = CBCentralManager(delegate: self, queue: nil,
                                    options: [CBCentralManagerOptionRestoreIdentifierKey: "sleep.watch.central"])
-    }
-
-    func refreshHealth() { healthReady = health.canWrite }
-
-    func resume() {
-        refreshHealth()
-        retryHealthWrites()
-        arm()
-    }
-
-    func connectHealth() async {
-        do {
-            try await health.authorize()
-            refreshHealth()
-            status = "Apple Health готов к записи сна."
-            retryHealthWrites()
-            arm()
-        } catch {
-            refreshHealth()
-            status = error.localizedDescription
-        }
-    }
-
-    func retryHealthWrites() {
-        Task {
-            do {
-                let count = try await health.drain()
-                if count > 0, !busy, !searching {
-                    status = "Apple Health принял сохранённые интервалы: \(count)."
-                }
-            } catch {
-                if !busy, !searching {
-                    status = "Интервалы ожидают записи в Apple Health. \(error.localizedDescription)"
-                }
-            }
-        }
     }
 
     func scan() {
@@ -179,24 +141,9 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     func sync() {
-        guard health.canWrite, bluetoothReady, !busy, !searching, !manual, selected != nil else { return }
+        guard bluetoothReady, !busy, !searching, !manual, selected != nil else { return }
         manual = true
         arm()
-    }
-
-    func syncFromShortcut() async throws -> Int {
-        refreshHealth()
-        guard healthReady else { throw BridgeError.healthUnavailable }
-        guard selected != nil else { throw BridgeError.watchNotSelected }
-        guard !busy, !searching, !manual, scheduled == nil else { throw BridgeError.alreadySyncing }
-        guard bluetoothReady || central?.state == .unknown || central?.state == .resetting
-        else { throw BridgeError.bluetoothUnavailable }
-        return try await withCheckedThrowingContinuation { continuation in
-            scheduled = continuation
-            manual = true
-            setTimeout(seconds: 45)
-            arm()
-        }
     }
 
     private func completeScheduled(_ result: Result<Int, Error>) {
@@ -206,7 +153,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     private func arm() {
-        guard (automatic || manual), health.canWrite, !searching, !busy,
+        guard (automatic || manual), !searching, !busy,
               bluetoothReady, let selected else { return }
         #if DEBUG && targetEnvironment(simulator)
         if let replay {
@@ -247,6 +194,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
 
     private func prepareSession() {
         stopScan()
+        diagnosticIntervals = []
         sessionStart = Date()
         busy = true
         session = .services
@@ -306,7 +254,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
             if let restored {
-                if automatic, health.canWrite, restored.identifier == selected?.id {
+                if automatic, restored.identifier == selected?.id {
                     watch = restored
                     restored.delegate = self
                 } else {
@@ -346,7 +294,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        guard watch === peripheral, health.canWrite, automatic || manual else {
+        guard watch === peripheral, automatic || manual else {
             central.cancelPeripheralConnection(peripheral)
             return
         }
@@ -573,26 +521,10 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
         timeout?.cancel()
         poller?.cancel()
         do {
-            let intervals = try transfer.sleep()
-            transfer = Transfer()
-            try health.enqueue(intervals, device: device)
-            Task {
-                do {
-                    let count = try await health.drain()
-                    guard session == .saving, selected?.id == device else { return }
-                    if count == 0 && !intervals.isEmpty { throw BridgeError.healthWritePending }
-                    #if DEBUG && targetEnvironment(simulator)
-                    if let replay {
-                        replayAudit = try await health.audit(device: replay.watch.id, expected: intervals)
-                    }
-                    #endif
-                    finish(intervals.isEmpty ? "Часы не передали завершённых интервалов сна."
-                           : "Интервалов получено: \(intervals.count).", result: .success(count))
-                } catch {
-                    guard session == .saving, selected?.id == device else { return }
-                    finish("Интервалы ожидают записи в Apple Health. \(error.localizedDescription)")
-                }
-            }
+            diagnosticIntervals = try transfer.sleep()
+            finish(diagnosticIntervals.isEmpty ? "Часы не передали завершённых интервалов сна."
+                   : "Интервалов получено: \(diagnosticIntervals.count).",
+                   result: .success(diagnosticIntervals.count))
         } catch {
             finish(error.localizedDescription)
         }
