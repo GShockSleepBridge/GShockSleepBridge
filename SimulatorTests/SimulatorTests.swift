@@ -37,7 +37,9 @@ final class SimulatorTests: XCTestCase {
         if app.staticTexts["Запись сна разрешена"].exists { return }
         app.buttons["Разрешить запись сна"].tap()
         screenshot("health-authorization")
-        for surface in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+        let surfaces = [app, XCUIApplication(bundleIdentifier: "com.apple.springboard"),
+                        XCUIApplication(bundleIdentifier: "com.apple.HealthUIService")]
+        for surface in surfaces {
             let all = surface.buttons["Turn On All"].firstMatch
             if all.waitForExistence(timeout: 5) {
                 all.tap()
@@ -98,7 +100,13 @@ final class SimulatorTests: XCTestCase {
         automatic.tap()
         XCTAssertEqual(automatic.value as? String, "1")
         app.terminate()
+        app.launchEnvironment["BRIDGE_OUTCOMES"] = "success"
+        app.launchEnvironment["BRIDGE_AUTOMATIC_ARRIVAL"] = "1"
         app.launch()
+        status("Интервалов получено: 56")
+        reveal(audit)
+        XCTAssertEqual(audit.label, "HealthKit: 56/56, unique 56, phases 4, exact true")
+        screenshot("automatic-reconnect")
         reveal(automatic)
         XCTAssertEqual(automatic.value as? String, "1")
         XCTAssertTrue(app.staticTexts["DW-H5600 Replay"].firstMatch.exists)

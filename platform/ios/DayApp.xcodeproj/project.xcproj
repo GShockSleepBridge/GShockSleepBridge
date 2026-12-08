@@ -38,6 +38,12 @@
           ]
         },
         {
+          "path": "SimulatorReplay.swift",
+          "target-membership": [
+            "Runner/compile-sources"
+          ]
+        },
+        {
           "path": "Assets.xcassets",
           "target-membership": [
             "Runner/resources"

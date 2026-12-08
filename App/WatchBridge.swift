@@ -210,7 +210,7 @@ final class WatchBridge: NSObject, ObservableObject, @preconcurrency CBCentralMa
               bluetoothReady, let selected else { return }
         #if DEBUG && targetEnvironment(simulator)
         if let replay {
-            if manual { startReplay(replay) }
+            if manual || replay.consumeAutomaticArrival() { startReplay(replay) }
             return
         }
         #endif

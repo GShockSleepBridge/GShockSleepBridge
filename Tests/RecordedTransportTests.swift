@@ -11,8 +11,9 @@ final class RecordedTransportTests: XCTestCase {
         let trace = try String(contentsOf: path, encoding: .utf8)
         var transfer = Transfer()
         _ = transfer.begin()
-        for packet: [UInt8] in [[0, 0, 0], [4, 0], [4, 0], [6] + Array(repeating: 0, count: 8),
-                                [6] + Array(repeating: 0, count: 8)] {
+        let echo: [UInt8] = [6] + Array(repeating: 0, count: 8)
+        let setup: [[UInt8]] = [[0, 0, 0], [4, 0], [4, 0], echo, echo]
+        for packet in setup {
             XCTAssertNotNil(try transfer.receive(.convoy, packet))
         }
         var announcements = 0
