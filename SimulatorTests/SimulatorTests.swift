@@ -36,8 +36,13 @@ final class SimulatorTests: XCTestCase {
     private func setAutomatic(_ toggle: XCUIElement, enabled: Bool) {
         reveal(toggle)
         XCTAssertTrue(toggle.isEnabled)
-        // SwiftUI exposes the whole row as the switch. Tap the trailing control.
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        // SwiftUI may expose both the row and its nested switch to accessibility.
+        let control = toggle.switches.firstMatch
+        if control.exists && control.isHittable {
+            control.tap()
+        } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        }
         let value = enabled ? "1" : "0"
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value),
                                                 object: toggle)
