@@ -23,6 +23,7 @@ jobs:
       id-token: write
     with:
       targets: web-dom
+      day-deps: locked
       scripts: auto
       locales: all
       themes: "light dark"
