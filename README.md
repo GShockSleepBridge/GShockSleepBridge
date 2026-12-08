@@ -2,6 +2,12 @@
 
 Нативное iPhone-приложение на SwiftUI для переноса фаз сна часов Casio в Apple Health. Требуется iOS 16 или новее. Целевая модель — GM‑H5600 (3577). DW‑H5600 (3516) используется как эталон протокола и доступен в поиске для сравнения.
 
+## Благодарности / Acknowledgments
+
+Особая благодарность [Иво Зивкову (Ivo Zivkov)](https://github.com/izivkov) и участникам проектов [GShockAPI](https://github.com/izivkov/GShockAPI) и [G-Shock Smart Sync](https://github.com/izivkov/CasioGShockSmartSync) за открытую реализацию Bluetooth-протокола и исследования, на которых частично основан Sleep Bridge.
+
+Special thanks to [Ivo Zivkov](https://github.com/izivkov) and the contributors to GShockAPI and G-Shock Smart Sync for their open-source Bluetooth implementation and protocol research, which helped make this project possible.
+
 ## Установка на iPhone
 
 1. Откройте `GShockSleepBridge.xcodeproj` в Xcode 16 или новее на Mac.
