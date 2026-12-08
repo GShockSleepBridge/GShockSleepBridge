@@ -33,6 +33,17 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: timeout), .completed, element.label)
     }
 
+    private func setAutomatic(_ toggle: XCUIElement, enabled: Bool) {
+        reveal(toggle)
+        XCTAssertTrue(toggle.isEnabled)
+        // SwiftUI exposes the whole row as the switch. Tap the trailing control.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.91, dy: 0.5)).tap()
+        let value = enabled ? "1" : "0"
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value),
+                                                object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, toggle.debugDescription)
+    }
+
     private func authorizeHealth() {
         if app.staticTexts["Запись сна разрешена"].exists { return }
         app.buttons["Разрешить запись сна"].tap()
@@ -103,9 +114,7 @@ final class SimulatorTests: XCTestCase {
         XCTAssertEqual(audit.label, "HealthKit: 56/56, unique 56, phases 4, exact true")
         screenshot("repeated-healthkit")
         let automatic = app.switches["Фоновая синхронизация"]
-        reveal(automatic)
-        automatic.tap()
-        XCTAssertEqual(automatic.value as? String, "1")
+        setAutomatic(automatic, enabled: true)
         app.terminate()
         app.launchEnvironment["BRIDGE_OUTCOMES"] = "success"
         app.launchEnvironment["BRIDGE_AUTOMATIC_ARRIVAL"] = "1"
@@ -117,7 +126,6 @@ final class SimulatorTests: XCTestCase {
         reveal(automatic)
         XCTAssertEqual(automatic.value as? String, "1")
         XCTAssertTrue(app.staticTexts["DW-H5600 Replay"].firstMatch.exists)
-        automatic.tap()
-        XCTAssertEqual(automatic.value as? String, "0")
+        setAutomatic(automatic, enabled: false)
     }
 }
