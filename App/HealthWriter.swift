@@ -19,7 +19,12 @@ final class HealthWriter {
 
     func authorize() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw BridgeError.healthUnavailable }
-        try await store.requestAuthorization(toShare: [type], read: [])
+        #if DEBUG && targetEnvironment(simulator)
+        let read: Set<HKObjectType> = ProcessInfo.processInfo.environment["BRIDGE_REPLAY"] == nil ? [] : [type]
+        #else
+        let read: Set<HKObjectType> = []
+        #endif
+        try await store.requestAuthorization(toShare: [type], read: read)
         guard canWrite else { throw BridgeError.healthUnavailable }
     }
 
@@ -71,6 +76,29 @@ final class HealthWriter {
         }
         try await store.save(samples)
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func audit(device: UUID, expected: [SleepInterval]) async throws -> String {
+        let ids = expected.map { $0.syncIdentifier(device: device) }
+        guard !ids.isEmpty else { return "HealthKit: empty transfer" }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier,
+                                                     allowedValues: ids)
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: type, predicate: predicate)],
+                                            sortDescriptors: [])
+        let samples = try await query.result(for: store)
+        let expectedByID = Dictionary(uniqueKeysWithValues: zip(ids, expected))
+        // HKCategoryValueSleepAnalysis raw values, independent of the write mapping.
+        let expectedValues: [SleepStage: Int] = [.awake: 2, .core: 3, .deep: 4, .rem: 5]
+        let exact = samples.allSatisfy { sample in
+            guard let id = sample.metadata?[HKMetadataKeySyncIdentifier] as? String,
+                  let interval = expectedByID[id] else { return false }
+            return sample.value == expectedValues[interval.stage] &&
+                sample.startDate == interval.start && sample.endDate == interval.end
+        }
+        let unique = Set(samples.compactMap { $0.metadata?[HKMetadataKeySyncIdentifier] as? String })
+        return "HealthKit: \(samples.count)/\(ids.count), unique \(unique.count), phases \(Set(samples.map(\.value)).count), exact \(exact)"
+    }
+    #endif
 
     private func value(for stage: SleepStage) -> HKCategoryValueSleepAnalysis {
         switch stage {
